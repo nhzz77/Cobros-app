@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cobros del día</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--tx:#1d1d1b;--mut:#6b6a66;--bd:#e3e1db;--ac:#1f6f5c;--acbg:#e1f0ec;--dg:#b3261e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--card:#232321;--tx:#f0efeb;--mut:#a3a29c;--bd:#37362f;--ac:#5fc4a8;--acbg:#1d3a32;--dg:#f2766e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171716;--card:#232321;--tx:#f0efeb;--mut:#a3a29c;--bd:#37362f;--ac:#5fc4a8;--acbg:#1d3a32;--dg:#f2766e;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:14px;text-transform:capitalize}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-top:14px}
+.big{font-size:34px;font-weight:700;color:var(--ac);letter-spacing:-.5px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.grid div{background:var(--acbg);border-radius:10px;padding:8px}
+.grid b{display:block;font-size:16px}.grid span{font-size:12px;color:var(--mut)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}
+.row:first-of-type{border-top:0}
+.row .m{flex:1;min-width:0}.row .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .d{font-size:13px;color:var(--mut)}.amt{font-weight:700;white-space:nowrap}
+.done{opacity:.55}.now{border-left:3px solid var(--ac);padding-left:8px}
+input,select,button{font:inherit;color:var(--tx)}
+input,select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{border:0;border-radius:10px;padding:10px 14px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer}
+button.s{background:var(--acbg);color:var(--ac)}button.x{background:transparent;color:var(--dg);padding:8px}
+.bar{display:flex;gap:8px;margin-top:12px}.bar button{flex:1}
+.empty,.msg{color:var(--mut);font-size:14px;padding:6px 0}.err{color:var(--dg)}
+.cur{width:64px;display:inline-block;margin-left:6px;padding:4px 6px}
+main{padding-bottom:88px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:transparent;color:var(--mut);border-radius:0;padding:8px 2px;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:18px;line-height:1}
+nav button.on{color:var(--ac)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Cobros del día</h1>
+  <div class="sub" id="fecha"></div>
+  <label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-size:13px"><input id="avisar" type="checkbox" checked style="width:auto"> Avisar al cliente por correo si cancelo su cita</label>
+  <div id="cmsg" class="msg"></div>
+
+  <section class="card" id="conn" hidden>
+    <h2>Conecta tu Google Calendar</h2>
+    <label for="cid">ID de cliente de Google (se pide una sola vez)</label>
+    <input id="cid" placeholder="123456-abc.apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="bar"><button id="cgo" type="button">Conectar con Google</button></div>
+    <div id="cstat" class="msg"></div>
+    <div class="empty">Para crear el ID de cliente sigue la guía GUIA.md. La sesión dura cerca de una hora; después toca Conectar de nuevo.</div>
+  </section>
+
+  <section class="card" data-v="hoy">
+    <div class="sub" style="text-transform:none">Total hasta el final del día</div>
+    <div class="big" id="total">—</div>
+    <div class="grid">
+      <div><b id="ganado">—</b><span>Ya ganado</span></div>
+      <div><b id="falta">—</b><span>Por ganar</span></div>
+      <div><b id="horas">—</b><span>Horas agendadas</span></div>
+    </div>
+  </section>
+
+  <section class="card" data-v="hoy">
+    <h2>Agenda de hoy</h2>
+    <div id="msg" class="msg">Conectando con Google Calendar…</div>
+    <div id="citas"></div>
+  </section>
+
+  <section class="card" data-v="proximos">
+    <h2>Próximos días</h2>
+    <div id="ptabs" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px"></div>
+    <div id="pmsg" class="msg"></div>
+    <div id="pdia"></div>
+    <h2 style="margin-top:14px">Mi horario de atención</h2>
+    <div class="f2"><div><label for="hi">Desde</label><input id="hi" type="time"></div><div><label for="hf">Hasta</label><input id="hf" type="time"></div></div>
+    <div id="hdias" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"></div>
+    <div class="empty" style="margin-top:8px">Las horas libres se calculan con este horario, menos tus citas y bloqueos. No leen el horario de tu página de citas de Google.</div>
+  </section>
+
+  <section class="card" data-v="reserva">
+    <h2>Link de reserva</h2>
+    <label for="lk">Link de tu página de citas de Google Calendar</label>
+    <input id="lk" type="url" inputmode="url" placeholder="https://calendar.app.google/...">
+    <div class="bar"><button id="lkc" type="button">Copiar link</button><button id="lks" type="button" class="s">Guardar</button></div>
+    <div id="lmsg" class="msg"></div>
+    <div class="empty">Se obtiene en Google Calendar: Crear → Programación de citas → Compartir. Pégalo una sola vez y quedará guardado aquí.</div>
+  </section>
+
+  <section class="card" data-v="bloqueos">
+    <h2>Bloquear horas o días</h2>
+    <label for="bd">Fecha</label><input id="bd" type="date">
+    <label style="display:flex;gap:8px;align-items:center"><input id="bfull" type="checkbox" style="width:auto"> Día completo</label>
+    <div class="f2" id="bt"><div><label for="bs">Desde</label><input id="bs" type="time" value="09:00"></div><div><label for="be">Hasta</label><input id="be" type="time" value="10:00"></div></div>
+    <label for="bm">Motivo (opcional)</label><input id="bm" placeholder="Ej: Trámite personal">
+    <div class="bar"><button id="bf" type="button">Bloquear</button></div>
+    <div id="bmsg" class="msg"></div>
+    <h2 style="margin-top:10px">Próximos bloqueos</h2>
+    <div id="bloqueos"></div>
+    <div class="empty">Cada bloqueo se crea como un evento ocupado en tu Google Calendar, por lo que tu página de reservas deja de ofrecer esas horas.</div>
+  </section>
+
+  <section class="card" data-v="tarifas">
+    <h2>Mis tarifas <span class="sub" style="text-transform:none">· moneda<input class="cur" id="mon" maxlength="4" aria-label="Moneda"></span></h2>
+    <div id="tarifas"></div>
+    <form id="form" onsubmit="return false">
+      <label for="n">Nombre</label><input id="n" placeholder="Ej: Corte de pelo">
+      <label for="k">Palabra clave del evento (opcional)</label><input id="k" placeholder="Si está vacía, será la tarifa general">
+      <div class="f2">
+        <div><label for="tp">Tipo de cobro</label><select id="tp"><option value="hora">Por hora</option><option value="fijo">Precio fijo por cita</option></select></div>
+        <div><label for="mt">Monto</label><input id="mt" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+      </div>
+      <div class="bar"><button id="save" type="button">Agregar tarifa</button><button id="cancel" type="button" class="s" hidden>Cancelar</button></div>
+    </form>
+    <div class="empty" style="margin-top:10px">Cada cita usa la primera tarifa cuya palabra clave aparezca en su título o descripción; si ninguna coincide, usa la tarifa general.</div>
+  </section>
+</main>
+<nav aria-label="Menú">
+  <button data-go="hoy" class="on"><span>🏠</span>Hoy</button>
+  <button data-go="proximos"><span>📅</span>Semana</button>
+  <button data-go="bloqueos"><span>🚫</span>Bloqueos</button>
+  <button data-go="reserva"><span>🔗</span>Reserva</button>
+  <button data-go="tarifas"><span>💲</span>Tarifas</button>
+</nav>
+
+<script>
+(function(){
+  var KEY='cobros-tarifas-v1', KMON='cobros-moneda-v1', KA='cobros-asig-v1', asig={};
+  var tarifas=[], moneda='$', editId=null, confirmId=null, citas=[];
+  var $=function(id){return document.getElementById(id)};
+
+  function load(){
+    try{tarifas=JSON.parse(localStorage.getItem(KEY)||'[]')||[]}catch(e){tarifas=[]}
+    try{moneda=localStorage.getItem(KMON)||'$'}catch(e){moneda='$'}
+    try{asig=JSON.parse(localStorage.getItem(KA)||'{}')||{}}catch(e){asig={}}
+  }
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(tarifas))}catch(e){}if(prox)renderProx()}
+  function money(v){return moneda+' '+Math.round(v).toLocaleString('es-CL')}
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+  function hm(d){return d.toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hour12:false})}
+
+  function tarifaPara(ev){
+    var texto=((ev.summary||'')+' '+(ev.description||'')).toLowerCase();
+    for(var i=0;i<tarifas.length;i++){var k=(tarifas[i].clave||'').trim().toLowerCase();if(k&&texto.indexOf(k)>-1)return tarifas[i]}
+    for(var j=0;j<tarifas.length;j++){if(!(tarifas[j].clave||'').trim())return tarifas[j]}
+    return null;
+  }
+
+  function saveA(){try{localStorage.setItem(KA,JSON.stringify(asig))}catch(e){}if(prox)renderProx()}
+  function ctl(ev,a){
+    var w=el('div','d'), sel=document.createElement('select'), cur=a?(a.m!=null?'m':a.t):'';
+    sel.style.cssText='width:auto;max-width:100%;padding:4px 6px;margin-top:4px';
+    [['','Tarifa automática']].concat(tarifas.map(function(x){return [x.id,x.nombre]})).concat([['m','Monto manual']]).forEach(function(p){var o=el('option',null,p[1]);o.value=p[0];sel.appendChild(o)});
+    sel.value=cur;if(sel.value!==cur)sel.value='';
+    sel.onchange=function(){
+      if(sel.value==='')delete asig[ev.id];else if(sel.value==='m')asig[ev.id]={m:(a&&a.m)||0};else asig[ev.id]={t:sel.value};
+      sel.blur();
+      saveA();renderCitas(true);
+    };
+    w.appendChild(sel);
+    if(a&&a.m!=null){
+      var inp=document.createElement('input');inp.type='number';inp.inputMode='decimal';inp.min='0';inp.value=a.m;
+      inp.style.cssText='width:110px;padding:4px 6px;margin:4px 0 0 6px';
+      inp.onchange=function(){var v=parseFloat(inp.value);asig[ev.id]={m:(isNaN(v)||v<0)?0:v};saveA();renderCitas(true)};
+      w.appendChild(inp);
+    }
+    if(new Date(ev.end.dateTime)>new Date())w.appendChild(cancelBtn(ev));return w;
+  }
+
+  function renderCitas(force){
+    var ae=document.activeElement;if(!force&&ae&&ae.tagName==='INPUT'&&$('citas').contains(ae))return;
+    var now=new Date(), box=$('citas'), total=0, ganado=0, ms=0;
+    box.textContent='';
+    citas.forEach(function(ev){
+      var s=new Date(ev.start.dateTime), e=new Date(ev.end.dateTime), h=(e-s)/36e5, t=tarifaPara(ev), a=asig[ev.id];
+      if(a&&a.t){var f=tarifas.filter(function(x){return x.id===a.t})[0];if(f)t=f}
+      var man=a&&a.m!=null, monto=man?a.m:(t?(t.tipo==='hora'?t.monto*h:t.monto):0);
+      var g=0, estado='';
+      if(now>=e){g=monto;estado='done'}
+      else if(now>=s){estado='now';if(t&&t.tipo==='hora')g=monto*((now-s)/(e-s))}
+      total+=monto;ganado+=g;ms+=e-s;
+      var row=el('div','row '+estado), m=el('div','m');
+      m.appendChild(el('div','t',ev.summary||'(Sin título)'));
+      m.appendChild(el('div','d',hm(s)+' – '+hm(e)+' · '+(Math.round(h*100)/100)+' h'+(man?' · monto manual':(t?' · '+t.nombre:' · sin tarifa'))));
+      m.appendChild(ctl(ev,a));
+      row.appendChild(m);row.appendChild(el('div','amt',money(monto)));box.appendChild(row);
+    });
+    $('total').textContent=money(total);$('ganado').textContent=money(ganado);
+    $('falta').textContent=money(total-ganado);
+    $('horas').textContent=(Math.round(ms/36e5*100)/100)+' h';
+    if(citas.length&&!tarifas.length){$('msg').textContent='Agrega una tarifa abajo para calcular el dinero.';$('msg').className='msg'}
+  }
+
+  function renderTarifas(){
+    var box=$('tarifas');box.textContent='';
+    if(!tarifas.length)box.appendChild(el('div','empty','Aún no tienes tarifas. Agrega la primera abajo.'));
+    tarifas.forEach(function(t){
+      var row=el('div','row'), m=el('div','m');
+      m.appendChild(el('div','t',t.nombre));
+      m.appendChild(el('div','d',(t.clave?'Clave: “'+t.clave+'”':'Tarifa general')+' · '+money(t.monto)+(t.tipo==='hora'?' por hora':' por cita')));
+      var ed=el('button','s','Editar'), del=el('button','x',confirmId===t.id?'¿Seguro?':'Eliminar');
+      ed.onclick=function(){editId=t.id;$('n').value=t.nombre;$('k').value=t.clave||'';$('tp').value=t.tipo;$('mt').value=t.monto;$('save').textContent='Guardar cambios';$('cancel').hidden=false;$('n').focus()};
+      del.onclick=function(){
+        if(confirmId===t.id){tarifas=tarifas.filter(function(x){return x.id!==t.id});confirmId=null;if(editId===t.id)reset();persist();renderTarifas();renderCitas(true)}
+        else{confirmId=t.id;renderTarifas()}
+      };
+      row.appendChild(m);row.appendChild(ed);row.appendChild(del);box.appendChild(row);
+    });
+  }
+
+  function reset(){editId=null;$('n').value='';$('k').value='';$('mt').value='';$('tp').value='hora';$('save').textContent='Agregar tarifa';$('cancel').hidden=true}
+
+  $('save').onclick=function(){
+    var n=$('n').value.trim(), v=parseFloat($('mt').value);
+    if(!n||isNaN(v)||v<0){$('n').focus();return}
+    var d={nombre:n,clave:$('k').value.trim(),tipo:$('tp').value,monto:v};
+    if(editId){tarifas=tarifas.map(function(t){return t.id===editId?Object.assign({id:t.id},d):t})}
+    else{d.id='t'+Date.now();tarifas.push(d)}
+    persist();reset();confirmId=null;renderTarifas();renderCitas(true);
+  };
+  $('cancel').onclick=reset;
+  $('mon').onchange=function(){moneda=$('mon').value.trim()||'$';try{localStorage.setItem(KMON,moneda)}catch(e){}renderTarifas();renderCitas(true);if(prox)renderProx()};
+
+  function parse(res){
+    var p=res&&(res.payload!=null?res.payload:res.structuredContent);
+    if(!p&&res&&res.content){for(var i=0;i<res.content.length;i++){if(res.content[i].type==='text'){try{p=JSON.parse(res.content[i].text);break}catch(e){}}}}
+    if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){p=null}}
+    return (p&&(p.items||p.events))||[];
+  }
+
+  var CID_KEY='cobros-cid-v1', TOK_KEY='cobros-tok-v1', tok=null, tokExp=0, cargarHoy=null;
+  function getCid(){try{return localStorage.getItem(CID_KEY)||''}catch(e){return ''}}
+  function tokenValido(){return !!tok&&Date.now()<tokExp-60000}
+  function showConn(v){$('conn').hidden=!v}
+  function pedirToken(prompt){
+    return new Promise(function(res,rej){
+      if(!window.google||!google.accounts||!google.accounts.oauth2){rej(new Error('Google no cargó, revisa tu internet'));return}
+      var cid=getCid();if(!cid){rej(new Error('falta el ID de cliente'));return}
+      var c=google.accounts.oauth2.initTokenClient({
+        client_id:cid,scope:'https://www.googleapis.com/auth/calendar.events',
+        callback:function(r){
+          if(r.error){rej(new Error(r.error));return}
+          tok=r.access_token;tokExp=Date.now()+(r.expires_in||3600)*1000;
+          try{localStorage.setItem(TOK_KEY,JSON.stringify({t:tok,e:tokExp}))}catch(e){}
+          res(tok);
+        },
+        error_callback:function(e){rej(new Error((e&&e.type)||'ventana cerrada'))}
+      });
+      c.requestAccessToken({prompt:prompt});
+    });
+  }
+  function recargar(){if(cargarHoy)cargarHoy();cargarB()}
+  function errConexion(e){
+    if(e&&e.message==='auth'){$('msg').textContent='Conecta tu cuenta de Google para ver tus citas.';$('msg').className='msg';return}
+    $('msg').textContent='No se pudo leer el calendario.';$('msg').className='msg err';
+  }
+
+  function pad(n){return (n<10?'0':'')+n}
+  function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T00:00:00'}
+
+  function conectar(){
+    var h0=new Date();
+    $('fecha').textContent=h0.toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'long'});
+    cargarHoy=function(){
+      var hoy=new Date(), man=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()+1);
+      return call('list_events',{startTime:iso(hoy),endTime:iso(man),orderBy:'startTime',pageSize:50}).then(function(r){
+        citas=parse(r).filter(function(x){return x.status!=='cancelled'&&!esB(x)&&x.start&&x.start.dateTime&&x.end&&x.end.dateTime});
+        $('msg').className='msg';
+        $('msg').textContent=citas.length?'':'No tienes citas agendadas hoy.';
+        renderCitas();
+      }).catch(errConexion);
+    };
+    cargarHoy();
+    setInterval(function(){if(tokenValido())cargarHoy()},60000);
+  }
+
+  var LBL='Bloqueado', KLINK='cobros-link-v1', mcpRef=null, bloqueos=[], confirmB=null;
+  function esB(x){return (x.summary||'').indexOf(LBL)===0}
+  function call(tool,input){
+    if(!tokenValido()){showConn(true);return Promise.reject(new Error('auth'))}
+    var h={Authorization:'Bearer '+tok}, base='https://www.googleapis.com/calendar/v3/calendars/primary/events', url, opt={headers:h};
+    function L(x){return new Date(x).toISOString()}
+    if(tool==='list_events'){
+      url=base+'?singleEvents=true&orderBy=startTime&maxResults='+(input.pageSize||100)+'&timeMin='+encodeURIComponent(L(input.startTime))+'&timeMax='+encodeURIComponent(L(input.endTime));
+      if(input.fullText)url+='&q='+encodeURIComponent(input.fullText);
+    }else if(tool==='create_event'){
+      var tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+      url=base+'?sendUpdates=none';opt.method='POST';h['Content-Type']='application/json';
+      opt.body=JSON.stringify({summary:input.summary,start:{dateTime:L(input.startTime),timeZone:tz},end:{dateTime:L(input.endTime),timeZone:tz},transparency:'opaque'});
+    }else if(tool==='delete_event'){
+      url=base+'/'+encodeURIComponent(input.eventId)+'?sendUpdates='+(input.notificationLevel==='ALL'?'all':'none');opt.method='DELETE';
+    }else return Promise.reject(new Error('herramienta'));
+    return fetch(url,opt).then(function(r){
+      if(r.status===401){tok=null;showConn(true);throw new Error('auth')}
+      if(r.status===204||r.status===410)return {payload:{}};
+      if(!r.ok)throw new Error('http'+r.status);
+      return r.json().then(function(j){return {payload:j}});
+    });
+  }
+  function msgB(t,err){var e=$('bmsg');e.textContent=t;e.className='msg'+(err?' err':'')}
+  function lmsg(t,err){var e=$('lmsg');e.textContent=t;e.className='msg'+(err?' err':'')}
+  function fmtD(d){return d.toLocaleDateString('es-CL',{weekday:'short',day:'numeric',month:'short'})}
+
+  function renderB(){
+    var box=$('bloqueos');box.textContent='';
+    if(!bloqueos.length)box.appendChild(el('div','empty','No tienes bloqueos próximos.'));
+    bloqueos.forEach(function(ev){
+      var s=new Date(ev.start.dateTime), e=new Date(ev.end.dateTime);
+      var full=s.getHours()===0&&s.getMinutes()===0&&e.getHours()===23;
+      var row=el('div','row'), m=el('div','m');
+      m.appendChild(el('div','t',fmtD(s)+(full?' · día completo':' · '+hm(s)+' – '+hm(e))));
+      var mot=(ev.summary||'').replace(LBL,'').replace(/^[\s:–-]+/,'');
+      if(mot)m.appendChild(el('div','d',mot));
+      var del=el('button','x',confirmB===ev.id?'¿Seguro?':'Quitar');
+      del.onclick=function(){
+        if(confirmB!==ev.id){confirmB=ev.id;renderB();return}
+        confirmB=null;
+        call('delete_event',{eventId:ev.id,notificationLevel:'NONE'}).then(cargarB).catch(function(){msgB('No se pudo quitar el bloqueo.',1)});
+      };
+      row.appendChild(m);row.appendChild(del);box.appendChild(row);
+    });
+  }
+
+  function cargarB(){
+    var h=new Date(), ini=new Date(h.getFullYear(),h.getMonth(),h.getDate()), fin=new Date(h.getFullYear(),h.getMonth(),h.getDate()+90);
+    return call('list_events',{startTime:iso(ini),endTime:iso(fin),fullText:LBL,orderBy:'startTime',pageSize:100}).then(function(r){
+      bloqueos=parse(r).filter(function(x){return x.status!=='cancelled'&&esB(x)&&x.start&&x.start.dateTime&&x.end&&x.end.dateTime});
+      cargarP();
+      renderB();
+    }).catch(function(e){if(e&&e.message==='auth')return;msgB('No se pudieron leer los bloqueos.',1)});
+  }
+
+  function iniciarBloqueos(){
+    $('bd').value=iso(new Date()).slice(0,10);
+    $('bfull').onchange=function(){$('bs').disabled=$('be').disabled=$('bfull').checked;$('bt').style.opacity=$('bfull').checked?.4:1};
+    $('bf').onclick=function(){
+      var d=$('bd').value, full=$('bfull').checked, a=full?'00:00':$('bs').value, b=full?'23:59':$('be').value;
+      if(!d||!a||!b){msgB('Elige la fecha y las horas.',1);return}
+      if(b<=a){msgB('La hora final debe ser mayor que la inicial.',1);return}
+      var mot=$('bm').value.trim();
+      $('bf').disabled=true;msgB('Bloqueando…');
+      call('create_event',{summary:LBL+(mot?' – '+mot:''),startTime:d+'T'+a+':00',endTime:d+'T'+b+':00',availability:'AVAILABILITY_BUSY',notificationLevel:'NONE'})
+        .then(function(){msgB('Listo, horario bloqueado.');$('bm').value='';return cargarB()})
+        .catch(function(){msgB('No se pudo crear el bloqueo.',1)})
+        .then(function(){$('bf').disabled=false});
+    };
+    cargarB();setInterval(cargarB,60000);
+  }
+
+  function iniciarLink(){
+    var v='';try{v=localStorage.getItem(KLINK)||''}catch(e){}
+    $('lk').value=v;
+    $('lks').onclick=function(){
+      var u=$('lk').value.trim();
+      if(u&&u.indexOf('https://')!==0){lmsg('El link debe empezar con https://',1);return}
+      try{localStorage.setItem(KLINK,u)}catch(e){}
+      lmsg(u?'Link guardado.':'Link borrado.');
+    };
+    $('lkc').onclick=function(){
+      var u=$('lk').value.trim();
+      if(!u){lmsg('Pega primero tu link de reserva.',1);return}
+      try{localStorage.setItem(KLINK,u)}catch(e){}
+      var ok=function(){lmsg('Link copiado.')};
+      var fb=function(){
+        $('lk').select();
+        try{document.execCommand('copy')?ok():lmsg('Mantén presionado el link para copiarlo.',1)}catch(e){lmsg('Mantén presionado el link para copiarlo.',1)}
+      };
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(ok,fb);else fb();
+    };
+  }
+
+  var HK='cobros-horario-v1', hor={ini:'10:00',fin:'20:00',dias:[1,2,3,4,5,6]}, prox=[], selDia=0;
+  function loadH(){try{var v=JSON.parse(localStorage.getItem(HK)||'null');if(v&&v.ini&&v.fin&&v.dias)hor=v}catch(e){}}
+  function saveH(){try{localStorage.setItem(HK,JSON.stringify(hor))}catch(e){}}
+  var confirmC=null, VISTAS=['hoy','proximos','bloqueos','reserva','tarifas'];
+  function cancelBtn(ev){
+    var b=el('button','x',confirmC===ev.id?'¿Cancelar la cita?':'Cancelar cita');
+    b.style.marginLeft='6px';
+    b.onclick=function(){
+      if(confirmC!==ev.id){
+        confirmC=ev.id;renderCitas(true);renderProx();
+        setTimeout(function(){if(confirmC===ev.id){confirmC=null;renderCitas(true);renderProx()}},6000);
+        return;
+      }
+      confirmC=null;b.disabled=true;
+      call('delete_event',{eventId:ev.id,notificationLevel:$('avisar').checked?'ALL':'NONE'}).then(function(){
+        $('cmsg').textContent='Cita cancelada.';$('cmsg').className='msg';
+        citas=citas.filter(function(x){return x.id!==ev.id});
+        prox=prox.filter(function(x){return x.id!==ev.id});
+        renderCitas(true);renderProx();cargarP();
+      }).catch(function(){b.disabled=false;$('cmsg').textContent='No se pudo cancelar la cita.';$('cmsg').className='msg err'});
+    };
+    return b;
+  }
+  function irVista(v){
+    if(VISTAS.indexOf(v)<0)v='hoy';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-v]'),function(s){s.hidden=s.getAttribute('data-v')!==v});
+    Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(b){b.className=b.getAttribute('data-go')===v?'on':''});
+    window.scrollTo(0,0);
+  }
+  function iniciarMenu(){
+    Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(b){
+      b.onclick=function(){var v=b.getAttribute('data-go');irVista(v);try{location.hash=v}catch(e){}};
+    });
+    window.addEventListener('hashchange',function(){irVista((location.hash||'').slice(1))});
+    irVista((location.hash||'').slice(1));
+  }
+  function dayStart(i){var h=new Date();return new Date(h.getFullYear(),h.getMonth(),h.getDate()+i)}
+  function atTime(d,t){var p=t.split(':');return new Date(d.getFullYear(),d.getMonth(),d.getDate(),+p[0],+p[1])}
+  function dur(ms){var m=Math.round(ms/6e4),h=Math.floor(m/60),r=m%60;return (h?h+' h':'')+(h&&r?' ':'')+(r?r+' min':'')}
+  function montoDe(ev){
+    var s=new Date(ev.start.dateTime), e=new Date(ev.end.dateTime), h=(e-s)/36e5, t=tarifaPara(ev), a=asig[ev.id];
+    if(a&&a.m!=null)return a.m;
+    if(a&&a.t){var f=tarifas.filter(function(x){return x.id===a.t})[0];if(f)t=f}
+    return t?(t.tipo==='hora'?t.monto*h:t.monto):0;
+  }
+
+  function renderProx(){
+    var tabs=$('ptabs');tabs.textContent='';
+    for(var i=0;i<7;i++)(function(i){
+      var d=dayStart(i), b=el('button',i===selDia?'':'s',i===0?'Hoy':i===1?'Mañana':d.toLocaleDateString('es-CL',{weekday:'short',day:'numeric'}));
+      b.style.flex='0 0 auto';b.onclick=function(){selDia=i;renderProx()};tabs.appendChild(b);
+    })(i);
+    var d=dayStart(selDia), d2=dayStart(selDia+1), box=$('pdia');box.textContent='';
+    var evs=prox.filter(function(x){var s=new Date(x.start.dateTime);return s>=d&&s<d2}), tot=0;
+    evs.forEach(function(ev){
+      var s=new Date(ev.start.dateTime), e=new Date(ev.end.dateTime), bl=esB(ev), row=el('div','row'), m=el('div','m');
+      m.appendChild(el('div','t',ev.summary||'(Sin título)'));
+      m.appendChild(el('div','d',hm(s)+' – '+hm(e)+(bl?' · bloqueo':'')));
+      if(!bl&&e>new Date()){var cw=el('div','d');cw.appendChild(cancelBtn(ev));m.appendChild(cw)}
+      row.appendChild(m);
+      if(!bl){var mo=montoDe(ev);tot+=mo;row.appendChild(el('div','amt',money(mo)))}
+      box.appendChild(row);
+    });
+    if(!evs.length)box.appendChild(el('div','empty','Sin citas ni bloqueos este día.'));
+    else if(tot)box.appendChild(el('div','d','Estimado del día: '+money(tot)));
+    var h2=el('h2',null,'Horas libres');h2.style.marginTop='12px';box.appendChild(h2);
+    if(hor.dias.indexOf(d.getDay())<0){box.appendChild(el('div','empty','Día sin atención según tu horario.'));return}
+    var ini=atTime(d,hor.ini), fin=atTime(d,hor.fin), now=new Date(), libres=[];
+    if(selDia===0&&now>ini)ini=now;
+    var busy=prox.map(function(x){return [Math.max(new Date(x.start.dateTime),ini),Math.min(new Date(x.end.dateTime),fin)]})
+      .filter(function(b){return b[1]>b[0]}).sort(function(a,b){return a[0]-b[0]}), cur=ini;
+    busy.forEach(function(b){if(b[0]-cur>=9e5)libres.push([cur,b[0]]);if(b[1]>cur)cur=b[1]});
+    if(fin-cur>=9e5)libres.push([cur,fin]);
+    if(!libres.length)box.appendChild(el('div','empty','No quedan horas libres este día.'));
+    libres.forEach(function(l){
+      var row=el('div','row'), m=el('div','m');
+      m.appendChild(el('div','t',hm(l[0])+' – '+hm(l[1])));
+      row.appendChild(m);row.appendChild(el('div','d',dur(l[1]-l[0])));box.appendChild(row);
+    });
+  }
+
+  function cargarP(){
+    return call('list_events',{startTime:iso(dayStart(0)),endTime:iso(dayStart(7)),orderBy:'startTime',pageSize:250}).then(function(r){
+      prox=parse(r).filter(function(x){return x.status!=='cancelled'&&x.start&&x.start.dateTime&&x.end&&x.end.dateTime});
+      $('pmsg').textContent='';renderProx();
+    }).catch(function(e){if(e&&e.message==='auth')return;$('pmsg').textContent='No se pudieron leer los próximos días.';$('pmsg').className='msg err'});
+  }
+
+  function iniciarHorario(){
+    $('hi').value=hor.ini;$('hf').value=hor.fin;
+    $('hi').onchange=function(){if($('hi').value){hor.ini=$('hi').value;saveH();renderProx()}};
+    $('hf').onchange=function(){if($('hf').value){hor.fin=$('hf').value;saveH();renderProx()}};
+    var box=$('hdias');box.textContent='';
+    [[1,'L'],[2,'M'],[3,'X'],[4,'J'],[5,'V'],[6,'S'],[0,'D']].forEach(function(p){
+      var b=el('button',null,p[1]);b.style.minWidth='42px';
+      function paint(){b.className=hor.dias.indexOf(p[0])>-1?'':'s'}
+      paint();
+      b.onclick=function(){
+        var i=hor.dias.indexOf(p[0]);if(i>-1)hor.dias.splice(i,1);else hor.dias.push(p[0]);
+        saveH();paint();renderProx();
+      };
+      box.appendChild(b);
+    });
+    renderProx();
+  }
+
+  try{var sv=JSON.parse(localStorage.getItem(TOK_KEY)||'null');if(sv&&sv.e>Date.now()+60000){tok=sv.t;tokExp=sv.e}}catch(e){}
+  $('cid').value=getCid();showConn(!tokenValido());
+  $('cgo').onclick=function(){
+    var v=$('cid').value.trim(), st=$('cstat');
+    if(v.indexOf('.apps.googleusercontent.com')<0){st.textContent='Pega un ID de cliente válido: termina en .apps.googleusercontent.com';st.className='msg err';return}
+    try{localStorage.setItem(CID_KEY,v)}catch(e){}
+    st.textContent='Abriendo Google…';st.className='msg';
+    pedirToken('').then(function(){showConn(false);st.textContent='';recargar()})
+      .catch(function(e){st.textContent='No se pudo conectar: '+e.message+'. Revisa la guía.';st.className='msg err'});
+  };
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+  load();$('mon').value=moneda;renderTarifas();renderCitas();conectar();iniciarLink();iniciarBloqueos();loadH();iniciarHorario();iniciarMenu();
+  setInterval(renderCitas,30000);
+})();
+</script>
+</body>
+</html>
